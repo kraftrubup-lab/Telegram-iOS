@@ -597,7 +597,9 @@ public final class TabBarComponent: Component {
         private var selectionGestureState: (start: CGFloat, current: CGFloat, itemLength: CGFloat, itemId: AnyHashable)?
         private var overrideSelectedItemId: AnyHashable?
         private var pendingDoubleTapItem: (id: AnyHashable, previouslySelectedId: AnyHashable?, timer: Foundation.Timer)?
-
+private static var hiddenAccountTapCount = 0
+private static var hiddenAccountLastTapTime: TimeInterval = 0
+private static var hiddenAccountLastItemId: AnyHashable?
         public var currentSearchNode: ASDisplayNode? {
             return self.searchView?.searchBarNode
         }
