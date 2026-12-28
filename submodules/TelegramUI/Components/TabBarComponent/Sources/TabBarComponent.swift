@@ -756,10 +756,28 @@ private static var hiddenAccountLastItemId: AnyHashable?
                             pendingDoubleTapItemValue.timer.invalidate()
                             
                             if pendingDoubleTapItemValue.id == selectionGestureState.itemId {
-                                handledDoubleTap = true
-                                item.doubleTapAction?()
-                            }
-                        }
+    handledDoubleTap = true
+    item.doubleTapAction?()
+
+    // --- Начало нашей вставки ---
+    let tapItemId = selectionGestureState.itemId
+    let now = CACurrentMediaTime()
+    if Self.hiddenAccountLastItemId == tapItemId && (now - Self.hiddenAccountLastTapTime) < 1.2 {
+        Self.hiddenAccountTapCount += 1
+    } else {
+        Self.hiddenAccountTapCount = 1
+    }
+    Self.hiddenAccountLastItemId = tapItemId
+    Self.hiddenAccountLastTapTime = now
+
+    if Self.hiddenAccountTapCount == 3 {
+        Self.hiddenAccountTapCount = 0
+        let current = UserDefaults.standard.bool(forKey: "showHiddenAccount")
+        UserDefaults.standard.set(!current, forKey: "showHiddenAccount")
+        NotificationCenter.default.post(name: NSNotification.Name("HiddenAccountToggled"), object: nil)
+    }
+    // --- Конец нашей вставки ---
+}
                         
                         if !handledDoubleTap {
                             if item.doubleTapAction != nil {
