@@ -11,7 +11,7 @@ workflows:
       - name: Check secrets
         script: |
           set -e
-          if [ -z "$API_ID" ] \vert{}\vert{} [ -z "$API_HASH" ]; then
+          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
             echo "Missing API_ID or API_HASH"
             exit 1
           fi
@@ -57,4 +57,40 @@ workflows:
                   try:
                       with open(path, "r", encoding="utf-8") as f:
                           src = f.read()
-                  except
+                  except Exception:
+                      continue
+                  if needle not in src:
+                      continue
+                  pattern = re.compile(
+                      r"(?m)^([ \t]*)if codesigning_data\.aps_environment is None:\s*\n"
+                      r"(?:\1[ \t]+.*\n)*"
+                  )
+                  replacement = (
+                      r"\1if codesigning_data.aps_environment is None:\n"
+                      r"\1    codesigning_data.aps_environment = 'development'\n"
+                  )
+                  new_src, count = pattern.subn(replacement, src)
+                  if count > 0 and new_src != src:
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(new_src)
+                      print(f"Patched {path} ({count})")
+                      patched += count
+          print(f"Total patched blocks: {patched}")
+          PY
+      - name: Build unsigned IPA
+        script: |
+          set -e
+          xcode-select -p
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath="build-system/configuration.json" \
+            --codesigningInformationPath="build-system/fake-codesigning" \
+            --buildNumber=100001 \
+            --configuration=release_arm64 \
+            --continueOnError
+          mkdir -p build/artifacts
+          find bazel-bin -name "*.ipa" -exec cp {} build/artifacts/ \;
+          ls -lh build/artifacts/
+    artifacts:
+      - build/artifacts/*.ipa
