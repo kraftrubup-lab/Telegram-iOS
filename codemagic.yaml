@@ -6,7 +6,7 @@ workflows:
     environment:
       groups:
         - telegram_secrets
-      xcode: latest
+      xcode: latest27.1
     scripts:
       - name: Check secrets
         script: |
