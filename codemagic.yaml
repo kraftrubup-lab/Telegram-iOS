@@ -6,11 +6,11 @@ workflows:
     environment:
       groups:
         - telegram_secrets
-      xcode: latest27.1
+      xcode: 27.1
     scripts:
       - name: Check secrets
         script: |
-        set -e
+          set -e
           if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
             echo "Missing API_ID or API_HASH"
             exit 1
@@ -18,11 +18,13 @@ workflows:
           echo "Secrets OK"
       - name: Init submodules
         script: |
+          set -e
           git config --global url."https://github.com/TelegramMessenger/".insteadOf "https://github.com/kraftrubup-lab/"
           git submodule sync --recursive
           git submodule update --init --recursive --depth 1
       - name: Create configuration.json
         script: |
+          set -e
           cat <<EOF > build-system/configuration.json
           {
             "bundle_id": "ph.telegra.Telegraph",
@@ -41,6 +43,9 @@ workflows:
           EOF
       - name: Build unsigned IPA
         script: |
+          set -e
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          xcode-select -p || true
           python3 build-system/Make/Make.py \
             --cacheDir="$HOME/telegram-bazel-cache" \
             build \
