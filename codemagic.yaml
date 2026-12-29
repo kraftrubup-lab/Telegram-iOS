@@ -1,7 +1,7 @@
 workflows:
   build-telegram-ipa:
     name: Build Telegram IPA
-    max_build_duration: 60
+    max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
       groups:
@@ -20,3 +20,36 @@ workflows:
           git config --global url."https://github.com/TelegramMessenger/".insteadOf "https://github.com/kraftrubup-lab/"
           git submodule sync --recursive
           git submodule update --init --recursive --depth 1
+      - name: Create configuration.json
+        script: |
+          cat <<EOF > build-system/configuration.json
+          {
+            "bundle_id": "ph.telegra.Telegraph",
+            "api_id": "$API_ID",
+            "api_hash": "$API_HASH",
+            "team_id": "",
+            "app_center_id": "0",
+            "is_internal_build": "true",
+            "is_appstore_build": "false",
+            "appstore_id": "0",
+            "app_specific_url_scheme": "tg",
+            "premium_iap_product_id": "",
+            "enable_siri": false,
+            "enable_icloud": false
+          }
+          EOF
+      - name: Build unsigned IPA
+        script: |
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath="build-system/configuration.json" \
+            --codesigningInformationPath="build-system/fake-codesigning" \
+            --buildNumber=100001 \
+            --configuration=release_arm64 \
+            --continueOnError=false
+          mkdir -p build/artifacts
+          find bazel-bin -name "*.ipa" -exec cp {} build/artifacts/ \;
+          ls -lh build/artifacts/
+    artifacts:
+      - build/artifacts/*.ipa
