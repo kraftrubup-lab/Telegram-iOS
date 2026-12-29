@@ -35,6 +35,11 @@ public func activeAccountsAndPeers(context: AccountContext, includePrimary: Bool
             }
         }
         for (_, context, _) in activeAccounts {
+        if !UserDefaults.standard.bool(forKey: "showHiddenAccount") {
+    if context.account.id != primary?.account.id {
+        continue
+    }
+}
             accounts.append(accountWithPeer(context))
         }
         
