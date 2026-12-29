@@ -41,11 +41,31 @@ workflows:
             "enable_icloud": false
           }
           EOF
+      - name: Strip aps-environment entitlements
+        script: |
+          set -e
+          python3 - <<'PY'
+          import os, plistlib
+
+          for root, dirs, files in os.walk("."):
+              for name in files:
+                  if name.endswith(".entitlements"):
+                      path = os.path.join(root, name)
+                      try:
+                          with open(path, "rb") as f:
+                              data = plistlib.load(f)
+                          if "aps-environment" in data:
+                              del data["aps-environment"]
+                              with open(path, "wb") as f:
+                                  plistlib.dump(data, f)
+                              print(f"Removed aps-environment from {path}")
+                      except Exception as e:
+                          print(f"Skipped {path}: {e}")
+          PY
       - name: Build unsigned IPA
         script: |
           set -e
-          ls -d /Applications/Xcode*.app 2>/dev/null || true
-          xcode-select -p || true
+          xcode-select -p
           python3 build-system/Make/Make.py \
             --cacheDir="$HOME/telegram-bazel-cache" \
             build \
