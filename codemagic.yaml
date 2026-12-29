@@ -10,6 +10,7 @@ workflows:
     scripts:
       - name: Check secrets
         script: |
+        set -e
           if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
             echo "Missing API_ID or API_HASH"
             exit 1
