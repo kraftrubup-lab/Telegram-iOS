@@ -11,7 +11,7 @@ workflows:
       - name: Check secrets
         script: |
           set -e
-          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+          if [ -z "$API_ID" ] \vert{}\vert{} [ -z "$API_HASH" ]; then
             echo "Missing API_ID or API_HASH"
             exit 1
           fi
@@ -41,45 +41,20 @@ workflows:
             "enable_icloud": false
           }
           EOF
-      - name: Strip aps-environment entitlements
+      - name: Patch aps-environment check
         script: |
           set -e
           python3 - <<'PY'
-          import os, plistlib
+          import os, re
 
-          changed = 0
-          for root, dirs, files in os.walk("."):
+          needle = "if codesigning_data.aps_environment is None:"
+          patched = 0
+          for root, _, files in os.walk("build-system"):
               for name in files:
-                  if name.endswith(".entitlements"):
-                      path = os.path.join(root, name)
-                      try:
-                          with open(path, "rb") as f:
-                              data = plistlib.load(f)
-                          if isinstance(data, dict) and "aps-environment" in data:
-                              del data["aps-environment"]
-                              with open(path, "wb") as f:
-                                  plistlib.dump(data, f)
-                              print(f"Removed aps-environment from {path}")
-                              changed += 1
-                      except Exception as e:
-                          print(f"Skipped {path}: {e}")
-          print(f"Total patched entitlements: {changed}")
-          PY
-          grep -rn "aps-environment" build-system/ Telegram/ 2>/dev/null || true
-      - name: Build unsigned IPA
-        script: |
-          set -e
-          xcode-select -p
-          python3 build-system/Make/Make.py \
-            --cacheDir="$HOME/telegram-bazel-cache" \
-            build \
-            --configurationPath="build-system/configuration.json" \
-            --codesigningInformationPath="build-system/fake-codesigning" \
-            --buildNumber=100001 \
-            --configuration=release_arm64 \
-            --continueOnError
-          mkdir -p build/artifacts
-          find bazel-bin -name "*.ipa" -exec cp {} build/artifacts/ \;
-          ls -lh build/artifacts/
-    artifacts:
-      - build/artifacts/*.ipa
+                  if not name.endswith(".py"):
+                      continue
+                  path = os.path.join(root, name)
+                  try:
+                      with open(path, "r", encoding="utf-8") as f:
+                          src = f.read()
+                  except
