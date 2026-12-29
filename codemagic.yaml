@@ -17,4 +17,6 @@ workflows:
           echo "Secrets OK"
       - name: Init submodules
         script: |
+          git config --global url."https://github.com/TelegramMessenger/".insteadOf "https://github.com/kraftrubup-lab/"
+          git submodule sync --recursive
           git submodule update --init --recursive --depth 1
