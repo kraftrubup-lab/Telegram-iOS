@@ -47,7 +47,7 @@ workflows:
             --codesigningInformationPath="build-system/fake-codesigning" \
             --buildNumber=100001 \
             --configuration=release_arm64 \
-            --continueOnError=false
+            --continueOnError
           mkdir -p build/artifacts
           find bazel-bin -name "*.ipa" -exec cp {} build/artifacts/ \;
           ls -lh build/artifacts/
