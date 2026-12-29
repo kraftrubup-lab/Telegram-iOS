@@ -47,6 +47,7 @@ workflows:
           python3 - <<'PY'
           import os, plistlib
 
+          changed = 0
           for root, dirs, files in os.walk("."):
               for name in files:
                   if name.endswith(".entitlements"):
@@ -54,14 +55,17 @@ workflows:
                       try:
                           with open(path, "rb") as f:
                               data = plistlib.load(f)
-                          if "aps-environment" in data:
+                          if isinstance(data, dict) and "aps-environment" in data:
                               del data["aps-environment"]
                               with open(path, "wb") as f:
                                   plistlib.dump(data, f)
                               print(f"Removed aps-environment from {path}")
+                              changed += 1
                       except Exception as e:
                           print(f"Skipped {path}: {e}")
+          print(f"Total patched entitlements: {changed}")
           PY
+          grep -rn "aps-environment" build-system/ Telegram/ 2>/dev/null || true
       - name: Build unsigned IPA
         script: |
           set -e
