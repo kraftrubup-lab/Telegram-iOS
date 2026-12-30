@@ -77,23 +77,13 @@ workflows:
                       patched += count
           print(f"Total patched blocks: {patched}")
           PY
-      - name: Inspect provisioning BUILD
-        script: |
-          set -e
-          find "$HOME/Library/Caches/bazel" -path "*build_configuration*/provisioning*" -maxdepth 4 2>/dev/null || true
-          for f in "$HOME"/Library/Caches/bazel/_bazel_*/external/build_configuration+/provisioning/BUILD; do
-            [ -f "$f" ] || continue
-            echo "=== $f ==="
-            cat "$f"
-            ls -la "$(dirname "$f")"
-          done
-      - name: Patch missing provisioning targets
+      - name: Stub provisioning in Telegram/BUILD
         script: |
           set -e
           python3 - <<'PY'
-          import glob, os
+          import os, re
 
-          targets = [
+          profiles = [
               "NotificationContent.mobileprovision",
               "BroadcastUpload.mobileprovision",
               "NotificationService.mobileprovision",
@@ -102,30 +92,35 @@ workflows:
               "Share.mobileprovision",
               "Widget.mobileprovision",
           ]
-          builds = glob.glob(
-              os.path.expanduser(
-                  "~/Library/Caches/bazel/_bazel_builder/*/external/build_configuration+/provisioning/BUILD"
-              )
+
+          fake_dir = "build-system/fake-provisioning"
+          os.makedirs(fake_dir, exist_ok=True)
+          for p in profiles:
+              fp = os.path.join(fake_dir, p)
+              if not os.path.exists(fp):
+                  with open(fp, "wb") as f:
+                      f.write(b"")
+
+          build_file = os.path.join(fake_dir, "BUILD")
+          with open(build_file, "w", encoding="utf-8") as f:
+              f.write("exports_files([\n")
+              for p in profiles:
+                  f.write(f'    "{p}",\n')
+              f.write("])\n")
+
+          tg_build = "Telegram/BUILD"
+          with open(tg_build, "r", encoding="utf-8") as f:
+              src = f.read()
+
+          new_src = re.sub(
+              r"@@build_configuration\+//provisioning:([A-Za-z0-9_.-]+\.mobileprovision)",
+              r"//build-system/fake-provisioning:\1",
+              src,
           )
-          for b in builds:
-              prov_dir = os.path.dirname(b)
-              with open(b, "r", encoding="utf-8") as f:
-                  content = f.read()
-              added = []
-              for t in targets:
-                  stub = os.path.join(prov_dir, t)
-                  if not os.path.exists(stub):
-                      with open(stub, "wb") as out:
-                          out.write(b"")
-                  if f'"{t}"' not in content and f"'{t}'" not in content:
-                      added.append(t)
-              if added:
-                  block = "\nexports_files([\n" + "".join(f'    "{t}",\n' for t in added) + "])\n"
-                  with open(b, "a", encoding="utf-8") as f:
-                      f.write(block)
-                  print(f"Patched {b}: added {added}")
-              else:
-                  print(f"No missing targets in {b}")
+          count = len(re.findall(r"//build-system/fake-provisioning:", new_src))
+          with open(tg_build, "w", encoding="utf-8") as f:
+              f.write(new_src)
+          print(f"Replaced {count} provisioning references in {tg_build}")
           PY
       - name: Build unsigned IPA
         script: |
@@ -135,7 +130,7 @@ workflows:
             --cacheDir="$HOME/telegram-bazel-cache" \
             build \
             --configurationPath="build-system/configuration.json" \
-            --codesigningInformationPath="build-system/fake-codesigning" \
+            --codesigningInformationPath="build-system/fake-provisioning" \
             --buildNumber=100001 \
             --configuration=release_arm64 \
             --continueOnError
