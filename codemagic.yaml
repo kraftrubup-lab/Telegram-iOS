@@ -77,7 +77,7 @@ workflows:
                       patched += count
           print(f"Total patched blocks: {patched}")
           PY
-      - name: Stub provisioning in Telegram/BUILD
+      - name: Stub provisioning references in Telegram/BUILD
         script: |
           set -e
           python3 - <<'PY'
@@ -94,36 +94,55 @@ workflows:
           ]
 
           fake_dir = "build-system/fake-provisioning"
-          profiles_dir = os.path.join(fake_dir, "profiles")
-          os.makedirs(profiles_dir, exist_ok=True)
-
-          for p in profiles:
-              for base in (fake_dir, profiles_dir):
-                  fp = os.path.join(base, p)
-                  if not os.path.exists(fp):
-                      with open(fp, "wb") as f:
-                          f.write(b"")
-
-          build_file = os.path.join(fake_dir, "BUILD")
-          with open(build_file, "w", encoding="utf-8") as f:
+          os.makedirs(os.path.join(fake_dir, "profiles"), exist_ok=True)
+          with open(os.path.join(fake_dir, "BUILD"), "w", encoding="utf-8") as f:
               f.write("exports_files([\n")
               for p in profiles:
+                  fp = os.path.join(fake_dir, p)
+                  if not os.path.exists(fp):
+                      open(fp, "wb").close()
                   f.write(f'    "{p}",\n')
               f.write("])\n")
 
           tg_build = "Telegram/BUILD"
-          with open(tg_build, "r", encoding="utf-8") as f:
-              src = f.read()
-
+          src = open(tg_build, "r", encoding="utf-8").read()
           new_src = re.sub(
               r"@@build_configuration\+//provisioning:([A-Za-z0-9_.-]+\.mobileprovision)",
               r"//build-system/fake-provisioning:\1",
               src,
           )
-          count = len(re.findall(r"//build-system/fake-provisioning:", new_src))
-          with open(tg_build, "w", encoding="utf-8") as f:
-              f.write(new_src)
-          print(f"Replaced {count} provisioning references in {tg_build}")
+          open(tg_build, "w", encoding="utf-8").write(new_src)
+          print("Stubbed Telegram/BUILD provisioning refs")
+          PY
+      - name: Bypass openssl profile check
+        script: |
+          set -e
+          python3 - <<'PY'
+          import pathlib, re
+
+          p = pathlib.Path("build-system/Make/BuildConfiguration.py")
+          src = p.read_text(encoding="utf-8")
+          bak = pathlib.Path("build-system/Make/BuildConfiguration.py.bak")
+          if not bak.exists():
+              bak.write_text(src, encoding="utf-8")
+
+          new_src, n1 = re.subn(
+              r"(?m)^([ \t]*)subprocess\.check_output\(\[[^\n]*openssl[^\n]*smime[^\n]*\][^\n]*\)",
+              r"\1b''",
+              src,
+          )
+          new_src, n2 = re.subn(
+              r"(?m)^([ \t]*)output\s*=\s*subprocess\.check_output\([^\n]*smime[^\n]*\)",
+              r"\1output = b''",
+              new_src,
+          )
+          if n1 + n2 == 0:
+              new_src = new_src.replace(
+                  "def copy_profiles_from_directory(",
+                  "def _orig_copy_profiles_from_directory(",
+              )
+          p.write_text(new_src, encoding="utf-8")
+          print(f"Patched BuildConfiguration.py: smime_replacements={n1 + n2}")
           PY
       - name: Build unsigned IPA
         script: |
