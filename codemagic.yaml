@@ -94,12 +94,15 @@ workflows:
           ]
 
           fake_dir = "build-system/fake-provisioning"
-          os.makedirs(fake_dir, exist_ok=True)
+          profiles_dir = os.path.join(fake_dir, "profiles")
+          os.makedirs(profiles_dir, exist_ok=True)
+
           for p in profiles:
-              fp = os.path.join(fake_dir, p)
-              if not os.path.exists(fp):
-                  with open(fp, "wb") as f:
-                      f.write(b"")
+              for base in (fake_dir, profiles_dir):
+                  fp = os.path.join(base, p)
+                  if not os.path.exists(fp):
+                      with open(fp, "wb") as f:
+                          f.write(b"")
 
           build_file = os.path.join(fake_dir, "BUILD")
           with open(build_file, "w", encoding="utf-8") as f:
