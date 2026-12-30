@@ -77,6 +77,56 @@ workflows:
                       patched += count
           print(f"Total patched blocks: {patched}")
           PY
+      - name: Inspect provisioning BUILD
+        script: |
+          set -e
+          find "$HOME/Library/Caches/bazel" -path "*build_configuration*/provisioning*" -maxdepth 4 2>/dev/null || true
+          for f in "$HOME"/Library/Caches/bazel/_bazel_*/external/build_configuration+/provisioning/BUILD; do
+            [ -f "$f" ] || continue
+            echo "=== $f ==="
+            cat "$f"
+            ls -la "$(dirname "$f")"
+          done
+      - name: Patch missing provisioning targets
+        script: |
+          set -e
+          python3 - <<'PY'
+          import glob, os
+
+          targets = [
+              "NotificationContent.mobileprovision",
+              "BroadcastUpload.mobileprovision",
+              "NotificationService.mobileprovision",
+              "Intents.mobileprovision",
+              "Telegram.mobileprovision",
+              "Share.mobileprovision",
+              "Widget.mobileprovision",
+          ]
+          builds = glob.glob(
+              os.path.expanduser(
+                  "~/Library/Caches/bazel/_bazel_builder/*/external/build_configuration+/provisioning/BUILD"
+              )
+          )
+          for b in builds:
+              prov_dir = os.path.dirname(b)
+              with open(b, "r", encoding="utf-8") as f:
+                  content = f.read()
+              added = []
+              for t in targets:
+                  stub = os.path.join(prov_dir, t)
+                  if not os.path.exists(stub):
+                      with open(stub, "wb") as out:
+                          out.write(b"")
+                  if f'"{t}"' not in content and f"'{t}'" not in content:
+                      added.append(t)
+              if added:
+                  block = "\nexports_files([\n" + "".join(f'    "{t}",\n' for t in added) + "])\n"
+                  with open(b, "a", encoding="utf-8") as f:
+                      f.write(block)
+                  print(f"Patched {b}: added {added}")
+              else:
+                  print(f"No missing targets in {b}")
+          PY
       - name: Build unsigned IPA
         script: |
           set -e
