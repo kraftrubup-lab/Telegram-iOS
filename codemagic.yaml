@@ -123,26 +123,34 @@ workflows:
           p = pathlib.Path("build-system/Make/BuildConfiguration.py")
           src = p.read_text(encoding="utf-8")
           bak = pathlib.Path("build-system/Make/BuildConfiguration.py.bak")
-          if not bak.exists():
+          if bak.exists():
+              src = bak.read_text(encoding="utf-8")
+          else:
               bak.write_text(src, encoding="utf-8")
 
-          new_src, n1 = re.subn(
-              r"(?m)^([ \t]*)subprocess\.check_output\(\[[^\n]*openssl[^\n]*smime[^\n]*\][^\n]*\)",
-              r"\1b''",
-              src,
+          stub = """
+          def copy_profiles_from_directory(source_path, destination_path, team_id=None, bundle_id=None):
+              import os, shutil
+              os.makedirs(destination_path, exist_ok=True)
+              if os.path.isdir(source_path):
+                  for name in os.listdir(source_path):
+                      src_f = os.path.join(source_path, name)
+                      if os.path.isfile(src_f):
+                          shutil.copy2(src_f, os.path.join(destination_path, name))
+          """
+          stub = "\n".join(line[10:] for line in stub.strip("\n").splitlines()) + "\n"
+
+          pattern = re.compile(
+              r"(?ms)^def copy_profiles_from_directory\(.*?\n(?=\S)"
           )
-          new_src, n2 = re.subn(
-              r"(?m)^([ \t]*)output\s*=\s*subprocess\.check_output\([^\n]*smime[^\n]*\)",
-              r"\1output = b''",
-              new_src,
-          )
-          if n1 + n2 == 0:
-              new_src = new_src.replace(
-                  "def copy_profiles_from_directory(",
-                  "def _orig_copy_profiles_from_directory(",
-              )
+          if pattern.search(src):
+              new_src, count = pattern.subn(stub + "\n", src, count=1)
+          else:
+              new_src = src + "\n" + stub
+              count = 1
+
           p.write_text(new_src, encoding="utf-8")
-          print(f"Patched BuildConfiguration.py: smime_replacements={n1 + n2}")
+          print(f"Patched BuildConfiguration.py: stub_applied={count}")
           PY
       - name: Build unsigned IPA
         script: |
